@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<meta charset="utf-8">
+<title>本地兼容性验证</title>
+<style>
+*{box-sizing:border-box} body{background:#fff;margin:0;color:#223451;font:14px system-ui}
+button{border:0;color:inherit;background:transparent;font:inherit;cursor:pointer}
+#root{display:grid;grid-template-columns:235px 1fr;min-height:100vh}
+aside{background:#f7f8fa;padding:45px 14px 15px;display:flex;flex-direction:column}
+aside button{height:34px;text-align:left;display:block}
+aside button:first-child{font-weight:600}
+aside [data-sidebar-primary-navigation]{margin-top:18px}
+aside footer{margin-top:auto;display:flex}
+main{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:20px;gap:30px;min-width:0}
+[data-composer-surface-variant]{border:1px solid #dce2ee;box-shadow:0 3px 16px #22446612;width:min(730px,100%);border-radius:20px;padding:12px 14px;position:relative}
+.ProseMirror{min-height:42px}p.placeholder{margin:0;color:#a6afbd}
+p.placeholder::before{content:attr(data-placeholder)}
+.toolbar{display:flex;gap:6px;align-items:center}
+.toolbar button{height:34px;padding:4px}
+[data-context-usage]{width:14px;height:14px;border:2px solid #97b6e6;border-radius:50%;margin-left:auto}
+[data-composer-navigation-target=reasoning]{display:flex;align-items:center;font-size:12px}
+[data-composer-navigation-target=reasoning]>span+span{display:none}
+[role=menu]{position:fixed;bottom:116px;right:230px;border-radius:12px;padding:8px;background:#eee}
+[role=menuitemradio]{height:26px}
+</style>
+<body>
+<div id="root">
+<aside id="app-shell-sidebar">
+<button aria-haspopup="menu" aria-label="切换模式，当前模式：Codex"><span><span>Codex</span><svg width="12" height="12"></svg></span></button>
+<div data-sidebar-primary-navigation="true"><div data-sidebar-nav-list>
+<div><button>新聊天</button></div>
+<div><div role="listitem"><button data-sidebar-destination="builtin:orbit:test">dot</button></div></div>
+</div><div data-sidebar-nav-list>
+<div><button data-sidebar-destination="builtin:space:local">资料空间</button></div>
+<button data-sidebar-destination="builtin:skills">插件</button>
+<button aria-haspopup="menu">更多</button>
+</div></div>
+<div data-app-action-sidebar-thread-selected="true" data-app-action-sidebar-thread-id="demo">会话 A</div>
+<footer>
+<button aria-label="打开个人资料菜单">个人信息</button>
+<button data-skydive-launcher="true">Skydive</button>
+<button aria-label="用量" aria-haspopup="menu" aria-description="每周用量：剩余 17%">◯</button>
+</footer>
+</aside>
+<main data-app-shell-active-page="true">
+<div data-turn-transcript><div data-live-response-surface></div></div>
+<div data-composer-surface-variant="solid">
+<div class="ProseMirror" contenteditable="true"><p class="placeholder" data-placeholder="和 Codex 一起工作"></p></div>
+<div class="toolbar">
+<button>＋</button>
+<button id="permissions" aria-haspopup="menu" data-composer-navigation-target="permissions">完全访问</button>
+<span data-context-usage="true" aria-label="上下文用量 18%"></span>
+<button aria-haspopup="menu" id="reasoning" data-composer-navigation-target="reasoning"><span><span data-model-selection-label="gpt-6.3-astra">GPT-6.3 Astra</span> 轻度</span><span>GPT-6.3 Astra 轻度</span></button>
+<button>🎙</button>
+</div>
+</div>
+</main>
+</div>
+</body>
+</html>
