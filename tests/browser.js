@@ -11,20 +11,42 @@ localStorage.setItem('codex-prism.sidebar-visible.v1','["space"]');
 const fake=document.createElement('div');fake.id='codex-prism-dock-host';document.body.append(fake);
 ok(load()==='conflict','Prism coexistence blocked');fake.remove();
 ok(load()==='loaded','independent bootstrap');await wait();
-const get=()=>$('#auren-desktop').shadowRoot;
+const firstImport=JSON.parse(localStorage.getItem('prismatic.desktop.v1'));
+ok(firstImport.nav.join(',')==='space' && firstImport.models['GPT-6.3 Astra'].alias==='DeepSeek V4.1-Flash',
+  'copy legacy settings even when the previous app never saved a profile');
+const get=()=>$('#prismatic-desktop').shadowRoot;
 const ui=s=>get().querySelector(s);
-const bar=()=>$('#auren-metrics').shadowRoot;
+const bar=()=>$('#prismatic-metrics').shadowRoot;
 const text=s=>getComputedStyle($(s),'::before').content;
 const shown=n=>!!n?.getClientRects().length;
 ok(text('#reasoning').includes('DeepSeek V4.1-Flash'),'import model alias');
-ok(text('.placeholder').includes('和 Auren 一起工作'),'placeholder');
-ok(text('aside button').includes('Auren'),'brand');
+ok(text('.placeholder').includes('和 Prismatic 一起工作'),'placeholder');
+ok(text('aside button').includes('Prismatic'),'brand');
 ok(shown($('button[data-sidebar-destination*=space]'))&&!shown($('button[data-sidebar-destination*=skills]')),'sidebar import');
 ok(!shown($('[data-skydive-launcher]'))&&!shown($('[aria-label="打开个人资料菜单"]')),'private footer');
-ok(ui('header strong').textContent==='Auren' && ui('#launch').title.startsWith('Auren '),'panel and launcher brand');
+ok(ui('header strong').textContent==='Prismatic' && ui('#launch').title.startsWith('Prismatic '),'panel and launcher brand');
+ok(ui('#sheet').getAttribute('aria-label')==='Prismatic 定制' &&
+  ui('#launch').title==='Prismatic 定制 · Alt + Shift + P','dialog title and shortcut');
+const iceIcons=[ui('#launch > img.prismatic-icon'),ui('header > img.prismatic-icon')];
+await Promise.all(iceIcons.map(image=>image.decode()));
+ok(iceIcons[0].src===iceIcons[1].src && iceIcons[0].src.startsWith('data:image/png;base64,') &&
+  iceIcons.every(image=>image.naturalWidth===57 && image.naturalHeight===57),'same embedded ice artwork in both locations');
+ok(iceIcons.every(image=>image.alt==='' && !image.draggable && getComputedStyle(image).pointerEvents==='none') &&
+  ui('#launch').getAttribute('aria-label')==='Prismatic 定制','decorative icons keep accessible button and click target');
 ok(ui('#quota').title==='17%','weekly ring');
-$('[aria-label="用量"]').setAttribute('aria-description','每周用量：剩余 0%');await wait();
-ok(ui('#quota').title==='0%','zero is not missing');
+const ringStyle=getComputedStyle(ui('#ring'));
+ok(ringStyle.width==='18px' && ringStyle.height==='18px' && ringStyle.maskImage!=='none' &&
+  ringStyle.borderRadius==='0px','weekly ring uses one mask for both edges at native size');
+const arc=ringStyle.backgroundImage;
+ok(arc.startsWith('conic-gradient(') && (!arc.includes('from ') || arc.startsWith('conic-gradient(from 0deg,')) &&
+  ringStyle.transform==='none' && ringStyle.rotate==='none','weekly ring starts at twelve o’clock');
+for(const remaining of [100,99.5,75,50,25,0]){
+  $('[aria-label="用量"]').setAttribute('aria-description','每周用量：剩余 '+remaining+'%');await wait();
+  // The two coincident color stops mark the boundary between used and remaining quota.
+  const stops=Array.from(ringStyle.backgroundImage.matchAll(/([\d.]+)%/g),m=>Number(m[1]));
+  ok(stops.at(-2)===100-remaining && stops.at(-1)===100-remaining &&
+    !ui('#quota').hidden && ui('#quota').title===remaining+'%','weekly ring shows usage with '+remaining+'% remaining');
+}
 const send=(id,out,origin=location.origin)=>window.dispatchEvent(new MessageEvent('message',{origin,source:window,data:{type:'mcp-notification',method:'thread/tokenUsage/updated',
   params:{threadId:id,turnId:'abc',tokenUsage:{total:{inputTokens:1000,cachedInputTokens:966,outputTokens:out},
     last:{inputTokens:200,cachedInputTokens:120,outputTokens:out}}}}}));
@@ -40,16 +62,17 @@ $('[data-context-usage]').setAttribute('aria-label','上下文用量 94%');await
 ok(bar().querySelector('.context').dataset.warn==='high','context warning');
 const box=$('[data-composer-surface-variant]');
 box.style.width='340px';await wait();await wait();
-ok($('#auren-metrics').dataset.flow==='row','narrow composer safe layout');
+ok($('#prismatic-metrics').dataset.flow==='row','narrow composer safe layout');
 box.style.width='';await wait();await wait();
-ok($('#auren-metrics').dataset.flow==='gap','wide composer inline');
+ok($('#prismatic-metrics').dataset.flow==='gap','wide composer inline');
 const menu=document.createElement('div');menu.className='contents';
 menu.innerHTML='<div role="menu" data-state="open" aria-labelledby="reasoning"><div role="menuitemradio"><span>GPT-6.3 Astra</span></div><div role="menuitemradio"><span>GPT-6.2 Sol</span></div></div>';
 document.body.append(menu);await wait();
 ok(text('[role=menuitemradio] span').includes('DeepSeek'),'picker uses alias');
 ok(!shown($('[role=menuitemradio]:last-child')),'hidden model omitted');
-ok(load()==='existing' && document.querySelectorAll('#auren-desktop').length===1,'idempotent load');
+ok(load()==='existing' && document.querySelectorAll('#prismatic-desktop').length===1,'idempotent load');
 ui('#launch').click();
+ok(iceIcons.every(image=>image.offsetWidth===19 && image.offsetHeight===19),'both ice icons render at 19px');
 ok(ui('.model input[type=text]').value==='DeepSeek V4.1-Flash','settings keep original mapping');
 const alias=ui('.model input[type=text]');alias.value='QA "1"';alias.dispatchEvent(new Event('input'));
 ui('#commit').click();await wait();
@@ -64,9 +87,9 @@ ok(ui('#quota').hidden,'removed sidebar does not leave stale quota');
 $('#root').prepend(side.cloneNode(true));await wait();
 ok(!ui('#quota').hidden && shown($('[data-sidebar-destination^="builtin:orbit"]')),'restored sidebar');
 const next=box.cloneNode(true);
-next.querySelector('#auren-metrics')?.remove();next.querySelector('[data-context-usage]').remove();
+next.querySelector('#prismatic-metrics')?.remove();next.querySelector('[data-context-usage]').remove();
 box.replaceWith(next);await wait();
-ok(text('#reasoning').includes('QA')&&!$('#auren-metrics'),'new chat with alias and no stale stats');
+ok(text('#reasoning').includes('QA')&&!$('#prismatic-metrics'),'new chat with alias and no stale stats');
 next.replaceWith(box);await wait();
 ok(bar().querySelector('b').textContent==='—','switch clears stale sample');
 const shortcut=()=>window.dispatchEvent(new KeyboardEvent('keydown',{bubbles:true,code:'KeyP',altKey:true,shiftKey:true}));
@@ -79,13 +102,14 @@ controls[4].click();controls[5].click();
 ok(shown($('[data-skydive-launcher]'))&&shown($('[aria-label="打开个人资料菜单"]')),'footer visibility');
 controls[4].click();controls[5].click();
 ui('nav button:nth-child(3)').click();
+ok(ui('#exit').textContent==='本窗口停用 Prismatic','display page brand');
 const form=get().querySelectorAll('main input');
 form[0].value='Local title';form[0].dispatchEvent(new Event('input'));
 form[2].click();
 ok(ui('#quota').hidden && getComputedStyle($('button[aria-label="用量"]')).visibility==='visible','disable top ring');
-ok(text('aside button').includes('Auren'),'checkbox preserves pending title without applying it');
+ok(text('aside button').includes('Prismatic'),'checkbox preserves pending title without applying it');
 form[2].click();form[3].click();
-ok(!$('#auren-metrics'),'stats optional');
+ok(!$('#prismatic-metrics'),'stats optional');
 form[3].click();ui('#commit').click();
 ok(text('aside button').includes('Local title'),'branding saved');
 shortcut();await wait();
@@ -99,20 +123,20 @@ let scans=0;
 const app=$('#root');const originalQuery=app.querySelectorAll;
 app.querySelectorAll=function(...args){ scans++;return originalQuery.apply(this,args); };
 const monitor=new MutationObserver(()=>updates++);
-monitor.observe($('#auren-metrics'),{attributes:true});monitor.observe($('#auren-desktop'),{childList:true});
+monitor.observe($('#prismatic-metrics'),{attributes:true});monitor.observe($('#prismatic-desktop'),{childList:true});
 for(let i=0;i<200;i++){log.append(document.createElement('span'));log.dispatchEvent(new Event('scroll'));await Promise.resolve();}
 await wait();monitor.disconnect();
 delete app.querySelectorAll;
 ok(!updates && scans===0,'200 streaming updates and scroll events without tool rebuilds or root querySelectorAll');
-const host=$('#auren-desktop');
+const host=$('#prismatic-desktop');
 for(let i=0;i<20;i++){
   const old=$('[data-composer-surface-variant]');
   const fresh=old.cloneNode(true);
-  fresh.querySelector('#auren-metrics')?.remove();
+  fresh.querySelector('#prismatic-metrics')?.remove();
   old.replaceWith(fresh);
   await wait();
 }
-ok(host===$('#auren-desktop')&&document.querySelectorAll('#auren-metrics').length===1,'20 composer switches, single instance');
+ok(host===$('#prismatic-desktop')&&document.querySelectorAll('#prismatic-metrics').length===1,'20 composer switches, single instance');
 const modelButton=$('#reasoning');
 modelButton.querySelector('[data-model-selection-label]').dataset.modelSelectionLabel='gpt-6.2-sol';
 ok(getComputedStyle(modelButton.querySelector('span')).display!=='none','no alias falls back to native model');
@@ -121,41 +145,102 @@ document.documentElement.dataset.theme='dark'; await wait();
 ok(host.hasAttribute('data-dark'),'dark theme');
 document.documentElement.dataset.theme='light';
 menu.remove();
-window[Symbol.for('auren.desktop')].dispose();await wait();
-ok(!$('#auren-desktop')&&!$('#auren-metrics')&&!$('[data-hn-off]')&&shown($('[data-skydive-launcher]')),'complete teardown');
+window[Symbol.for('prismatic.desktop')].dispose();await wait();
+ok(!$('#prismatic-desktop')&&!$('#prismatic-metrics')&&!$('[data-hn-off]')&&shown($('[data-skydive-launcher]')),'complete teardown');
 ok(load()==='loaded' && text('#reasoning').includes('QA'),'reload saved alias');
-window[Symbol.for('auren.desktop')].dispose();
-localStorage.removeItem('auren.desktop.v1');
+window[Symbol.for('prismatic.desktop')].dispose();
+localStorage.removeItem('prismatic.desktop.v1');
 $('[aria-label="用量"]').setAttribute('aria-description','每周用量：剩余 68%');
 $('[data-context-usage]').setAttribute('aria-label','上下文用量 38%');
 localStorage.setItem(legacy,'not-json');
 ok(load()==='loaded','invalid storage handled');
 document.body.append(fake);await wait();
-ok(!$('#auren-desktop'),'release window if old tool starts');
+ok(!$('#prismatic-desktop'),'release window if old tool starts');
 fake.remove();localStorage.setItem(legacy,old);
+localStorage.removeItem('prismatic.desktop.v1');
 const historical='herness.desktop.v1';
 const prev={brand:'Prism '+historical.split('.')[0],hint:'和 Prism 一起工作',nav:['dot'],models:JSON.parse(old),hideProfile:false,latest:true};
 localStorage.setItem(historical,JSON.stringify(prev));
 ok(load()==='loaded','legacy upgrade');
-const migrated=JSON.parse(localStorage.getItem('auren.desktop.v1'));
-ok(migrated.brand==='Auren' && migrated.hint==='和 Auren 一起工作','new default names');
+const migrated=JSON.parse(localStorage.getItem('prismatic.desktop.v1'));
+ok(migrated.brand==='Prismatic' && migrated.hint==='和 Prismatic 一起工作','new default names');
 ok(migrated.models['GPT-6.3 Astra'].alias==='DeepSeek V4.1-Flash' && migrated.nav[0]==='dot' && !migrated.hideProfile && migrated.latest,'legacy settings preserved');
 ok(localStorage.getItem(historical)===JSON.stringify(prev),'previous version untouched');
-window[Symbol.for('auren.desktop')].dispose();
-localStorage.removeItem('auren.desktop.v1');
+window[Symbol.for('prismatic.desktop')].dispose();
+localStorage.removeItem('prismatic.desktop.v1');
 const formerName=historical.split('.')[0].toUpperCase();
 localStorage.setItem(historical,JSON.stringify({...prev,brand:'Codex · '+formerName,
   hint:'今天和 Prism '+formerName+' 一起写代码'}));
-ok(load()==='loaded' && text('aside button').includes('Auren') &&
-  text('.placeholder').includes('今天和 Auren 一起写代码'),'replace previous name inside custom hint');
-window[Symbol.for('auren.desktop')].dispose();
-localStorage.removeItem('auren.desktop.v1');
+ok(load()==='loaded' && text('aside button').includes('Prismatic') &&
+  text('.placeholder').includes('今天和 Prismatic 一起写代码'),'replace previous name inside custom hint');
+window[Symbol.for('prismatic.desktop')].dispose();
+localStorage.removeItem('prismatic.desktop.v1');
 localStorage.setItem(historical,JSON.stringify({...prev,brand:'个人工作台',hint:'继续编写'}));
 ok(load()==='loaded' && text('aside button').includes('个人工作台') &&
   text('.placeholder').includes('继续编写'),'retain unrelated custom labels');
-window[Symbol.for('auren.desktop')].dispose();
-localStorage.removeItem('auren.desktop.v1');
+window[Symbol.for('prismatic.desktop')].dispose();
+localStorage.removeItem('prismatic.desktop.v1');
 localStorage.removeItem(historical);
+// Verify migration without reading or writing the real desktop profile.
+const formerStorage='auren.desktop.v1', currentStorage='prismatic.desktop.v1';
+const currentApp=Symbol.for('prismatic.desktop'), formerApp=Symbol.for('auren.desktop');
+const earlier={brand:'Auren',hint:'和 Auren 一起工作',nav:['skills','skydive'],
+  models:{'GPT-6.3 Astra':{hidden:false,alias:'Auren / QA'},'GPT-6.2 Astra':{hidden:true,alias:'Other'}},
+  hideProfile:false,stats:false,ring:false,latest:true};
+localStorage.setItem(historical,JSON.stringify(prev));
+localStorage.setItem(formerStorage,JSON.stringify(earlier));
+const formerHost=document.createElement('div');formerHost.id='auren-desktop';
+const formerPanel=document.createElement('section');formerPanel.id='sheet';
+formerHost.attachShadow({mode:'open'}).append(formerPanel);document.body.append(formerHost);
+let releases=0;
+window[formerApp]={dispose(){releases++;formerHost.remove();delete window[formerApp];}};
+ok(load()==='previous-open' && !releases && formerHost.isConnected && !window[currentApp] &&
+  !localStorage.getItem(currentStorage),'open prior settings preserved before import');
+formerPanel.hidden=true;
+ok(load()==='loaded' && releases===1 && !formerHost.isConnected && !$('#auren-desktop'),'closed prior UI replaced once');
+ok(window[currentApp]===window[formerApp] && load()==='existing' && releases===1,'old launch guard reuses one instance');
+const imported=JSON.parse(localStorage.getItem(currentStorage));
+ok(imported.brand==='Prismatic' && imported.hint==='和 Prismatic 一起工作' &&
+  text('aside button').includes('Prismatic') && text('.placeholder').includes('和 Prismatic 一起工作'),'previous defaults upgraded');
+ok(Object.keys(imported.models).length===2 &&
+  imported.models['GPT-6.3 Astra'].alias==='Auren / QA' && !imported.models['GPT-6.3 Astra'].hidden &&
+  imported.models['GPT-6.2 Astra'].hidden && imported.models['GPT-6.2 Astra'].alias==='Other' &&
+  text('#reasoning').includes('Auren / QA'),'previous aliases and hidden choices preserved');
+ok(imported.nav.join(',')==='skills,skydive' && !imported.hideProfile && !imported.ring && !imported.stats &&
+  imported.latest && ui('#quota').hidden && !$('#prismatic-metrics'),'previous menu privacy and usage options preserved');
+ok(localStorage.getItem(formerStorage)===JSON.stringify(earlier),'previous settings unchanged');
+window[currentApp].dispose();
+ok(!window[currentApp] && !window[formerApp],'both launcher keys released');
+const custom={...earlier,brand:'Auren Lab',hint:'和 Auren 团队一起写代码'};
+localStorage.setItem(formerStorage,JSON.stringify(custom));
+ok(load()==='loaded' && text('aside button').includes('Prismatic'),'new configuration wins over previous versions');
+window[currentApp].dispose();localStorage.removeItem(currentStorage);
+ok(load()==='loaded' && text('aside button').includes(custom.brand) &&
+  text('.placeholder').includes(custom.hint),'user-defined names and hints stay unchanged');
+ui('#launch').click();ui('nav button:nth-child(3)').click();
+ui('#undo').click();ui('#commit').click();
+ok(text('aside button').includes('Prismatic') && text('.placeholder').includes('和 Prismatic 一起工作'),'reset restores new brand');
+window[currentApp].dispose();
+localStorage.setItem(currentStorage,'[]');localStorage.setItem(formerStorage,'not-json');
+ok(load()==='loaded' && JSON.parse(localStorage.getItem(currentStorage)).nav[0]==='dot','malformed records fall back to valid legacy settings');
+window[currentApp].dispose();
+for(const id of [currentStorage,formerStorage,historical])localStorage.removeItem(id);
+localStorage.removeItem(legacy);
+localStorage.setItem('codex-prism.hide-sidebar-profile','0');
+ok(load()==='loaded','upgrade with just sidebar and privacy settings');
+const partial=JSON.parse(localStorage.getItem(currentStorage));
+ok(!partial.hideProfile && partial.nav.join(',')==='space' && partial.models['GPT-6.3 Astra'].alias==='DeepSeek V4.1-Flash',
+  'keep native defaults alongside previous sidebar and privacy settings');
+window[currentApp].dispose();
+localStorage.removeItem('codex-prism.hide-sidebar-profile');
+localStorage.removeItem('codex-prism.sidebar-visible.v1');
+ok(load()==='loaded' && shown($('[aria-label="打开个人资料菜单"]')) && shown($('[data-sidebar-destination*=space]')),
+  'independent settings survive removal of earlier keys');
+window[currentApp].dispose();
+localStorage.removeItem(currentStorage);
+ok(load()==='loaded' && !localStorage.getItem(currentStorage) && text('aside button').includes('Prismatic'),
+  'fresh install has current defaults without unnecessary writes');
+window[currentApp].dispose();
 window.testSample=()=>send('demo',150);
 window.testBase=()=>send('demo',140);
 return 'PASS '+checks.length+' interface checks\n'+checks.join('\n');

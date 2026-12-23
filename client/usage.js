@@ -44,7 +44,7 @@ function bindWeek(){
   updateWeek();
 }
 const badge=element('div');
-badge.id='auren-metrics';
+badge.id='prismatic-metrics';
 badge.setAttribute('role','group');badge.setAttribute('aria-label','用量统计');
 const badgeUI=badge.attachShadow({mode:'open'});
 const badgeCSS=new CSSStyleSheet();

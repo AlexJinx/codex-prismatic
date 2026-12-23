@@ -1,7 +1,7 @@
 using System.Runtime.InteropServices;
 
 [assembly:System.Runtime.Versioning.SupportedOSPlatform("windows")]
-namespace Auren;
+namespace Prismatic;
 
 internal static class Program
 {
@@ -17,7 +17,7 @@ internal static class Program
         int Warn(string reason, int code)
         {
             if(silent)Console.Error.WriteLine(reason);
-            else MessageBox(IntPtr.Zero,reason,"Auren",0x40);
+            else MessageBox(IntPtr.Zero,reason,"Prismatic",0x40);
             return code;
         }
         try
@@ -36,7 +36,7 @@ internal static class Program
                 return 0;
             }
             if(args.Length>0 && !remove)return Warn("无法识别的操作。",2);
-            using var gate=new Mutex(true,@"Local\Auren.Settings.Launch",out bool first);
+            using var gate=new Mutex(true,@"Local\Prismatic.Settings.Launch",out bool first);
             if(!first)return 0;
             if(!remove && StoreApp.PrismRunning())
                 return Warn("检测到旧 Prism 后台。请先停止旧版，避免同时加载两套定制。",3);
@@ -45,12 +45,13 @@ internal static class Program
             if(running && StoreApp.Endpoint()==null)
             {
                 if(remove)return 0;
-                return Warn("当前 Codex 是普通启动。请先保存工作，从系统托盘完全退出 Codex，再点任务栏的 Auren 图标。不会自动关闭窗口。",4);
+                return Warn("当前 Codex 是普通启动。请先保存工作，从系统托盘完全退出 Codex，再点任务栏上的 Prismatic 冰晶图标。不会自动关闭窗口。",4);
             }
             if(!remove)StoreApp.Launch();
             using var deadline=new CancellationTokenSource(TimeSpan.FromSeconds(35));
             var status=WaitForWindowAsync(remove,deadline.Token).GetAwaiter().GetResult();
             if(status=="conflict")return Warn("此窗口已经加载了旧版 Prism。请完整退出后重新打开。",5);
+            if(status=="previous-open")return Warn("旧版定制面板仍在使用。请先保存改动并关闭面板，再打开 Prismatic。",8);
             return 0;
         }
         catch(OperationCanceledException){return Warn("35 秒内未找到可用的官方窗口。Codex 可以继续使用。请完整退出后重试。",6);}

@@ -1,9 +1,15 @@
 // One instance per desktop window. No server, intervals or animation loop.
-const key = Symbol.for('auren.desktop');
+const key = Symbol.for('prismatic.desktop');
 if (window[key]) return 'existing';
 if (document.getElementById('codex-prism-dock-host') || window.__codexPrismInstance) return 'conflict';
 const root = document.getElementById('root');
 if (!root?.childElementCount || !document.body || document.readyState==='loading') return 'pending';
+// A settings panel can contain uncommitted changes. Defer the upgrade while it is open.
+const previousInstance = Symbol.for('auren.desktop');
+if(window[previousInstance]){
+  const panel=document.getElementById('auren-desktop')?.shadowRoot?.getElementById('sheet');
+  if(!panel?.hidden || typeof window[previousInstance].dispose!=='function')return 'previous-open';
+}
 const lifetime = new AbortController();
 const cleanups = [];
 function listen(node,type,fn,options={}) {
@@ -30,7 +36,7 @@ const knownModels = new Set(initialModels);
 let prefs=readPrefs();
 let live=true;
 const anchor=element('div');
-anchor.id='auren-desktop';
+anchor.id='prismatic-desktop';
 const shadow=anchor.attachShadow({mode:'open'});
 const uiStyle=new CSSStyleSheet();
 uiStyle.replaceSync(PANEL_STYLE);
@@ -43,5 +49,8 @@ function dispose() {
   for (const fn of cleanups.reverse()) { try { fn(); } catch {} }
   anchor.remove();
   document.adoptedStyleSheets=document.adoptedStyleSheets.filter(s=>s!==css);
-  delete window[key];
+  if(window[key]?.dispose===dispose){
+    if(window[previousInstance]===window[key])delete window[previousInstance];
+    delete window[key];
+  }
 }

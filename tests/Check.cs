@@ -2,7 +2,7 @@ using System.Diagnostics;
 using System.Net.WebSockets;
 using System.Text.Json;
 using System.Text;
-using Auren;
+using Prismatic;
 [assembly:System.Runtime.Versioning.SupportedOSPlatform("windows")]
 
 static class Check
@@ -44,7 +44,7 @@ static class Check
         var dir=Path.GetFullPath("tests");
         var exe=Path.Join(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),@"Google\Chrome\Application\chrome.exe");
         if(!File.Exists(exe))exe=Path.Join(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86),@"Microsoft\Edge\Application\msedge.exe");
-        var profile=Directory.CreateTempSubdirectory("AurenQA-");
+        var profile=Directory.CreateTempSubdirectory("PrismaticQA-");
         var url=new Uri(Path.Join(dir,"fixture.html")).AbsoluteUri;
         using var deadline=new CancellationTokenSource(TimeSpan.FromSeconds(45));
         var ct=deadline.Token;
@@ -91,7 +91,7 @@ static class Check
             {
                 await Client.EvaluateAsync(end,"(()=>{"+code+";window.testBase();return 'ok';})()",ct);
                 await Task.Delay(420,ct);
-                await Client.EvaluateAsync(end,"(()=>{window.testSample();window[Symbol.for('auren.desktop')].show();return 'ok';})()",ct);
+                await Client.EvaluateAsync(end,"(()=>{window.testSample();window[Symbol.for('prismatic.desktop')].show();return 'ok';})()",ct);
                 await Task.Delay(250,ct);
                 using var image=JsonDocument.Parse(await Command(end,"Page.captureScreenshot",new {format="png"},ct));
                 Directory.CreateDirectory(".qa");
@@ -104,7 +104,7 @@ static class Check
             if(!browser.WaitForExit(1800))browser.Kill(true);
             browser.WaitForExit(2500);
             if(profile.Parent?.FullName.TrimEnd('\\').Equals(Path.GetTempPath().TrimEnd('\\'),StringComparison.OrdinalIgnoreCase)==true &&
-               profile.Name.StartsWith("AurenQA-") && profile.LinkTarget==null){
+               profile.Name.StartsWith("PrismaticQA-") && profile.LinkTarget==null){
                 try{profile.Delete(true);}catch(IOException){}
             }
         }

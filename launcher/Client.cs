@@ -3,16 +3,25 @@ using System.Reflection;
 using System.Text.Json;
 using System.Text;
 
-namespace Auren;
+namespace Prismatic;
 
 internal static class Client
 {
+    private static Stream OpenAsset(string name) =>
+        Assembly.GetExecutingAssembly().GetManifestResourceStream("client/"+name)
+        ?? throw new InvalidDataException(name);
+
     private static string Asset(string name)
     {
-        using var resource=Assembly.GetExecutingAssembly().GetManifestResourceStream("client/"+name)
-            ?? throw new InvalidDataException(name);
-        using var reader=new StreamReader(resource,Encoding.UTF8);
+        using var reader=new StreamReader(OpenAsset(name),Encoding.UTF8);
         return reader.ReadToEnd();
+    }
+    private static string IconData()
+    {
+        using var image=OpenAsset("ice.png");
+        var bytes=new byte[image.Length];
+        image.ReadExactly(bytes);
+        return "data:image/png;base64,"+Convert.ToBase64String(bytes);
     }
     internal static string Payload(bool remove)
     {
@@ -23,8 +32,9 @@ internal static class Client
               ['avatar','extension','pet','skydive'].includes(document.documentElement?.dataset.codexWindowType))
               return 'skip';
             """;
-        string body=remove ? "window[Symbol.for('auren.desktop')]?.dispose();return 'removed';" :
+        string body=remove ? "window[Symbol.for('prismatic.desktop')]?.dispose();return 'removed';" :
             "const PANEL_STYLE="+JsonSerializer.Serialize(Asset("panel.css"))+
+            ";\nconst ICE_ICON='"+IconData()+"'"+
             ";\nconst BAR_STYLE="+JsonSerializer.Serialize(Asset("bar.css"))+";\n"+
             string.Join("\n",new[]{"data.js","start.js","labels.js","usage.js","panel.js","mount.js"}.Select(Asset));
         return "(()=>{'use strict';\n"+guard+"\n"+body+"\n})()";
@@ -63,7 +73,7 @@ internal static class Client
             string url=prefix+"/devtools/page/"+id;
             if(item.GetProperty("webSocketDebuggerUrl").GetString()!=url || !StoreApp.OwnsListener(port))continue;
             var result=await EvaluateAsync(new Uri(url),payload,token);
-            if(result=="conflict")return result;
+            if(result is "conflict" or "previous-open")return result;
             if(result is "loaded" or "existing" or "removed") state=result;
         }
         return state;

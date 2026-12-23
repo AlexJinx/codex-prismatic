@@ -1,5 +1,6 @@
 // State belongs to this application. Old settings are import-only.
-const storageKey = 'auren.desktop.v1';
+const productName = 'Prismatic';
+const storageKey = 'prismatic.desktop.v1';
 const navChoices = { dot: 'dot', space: '资料空间', skills: '插件', more: '更多', skydive: 'Skydive（左下角）' };
 const initialModels = ['GPT-6.3 Astra','GPT-6.2 Astra','GPT-6.2 Sol','GPT-6.1 Terra',
   'GPT-6.1 Sol','GPT-6 Astra','GPT-6 Sol','GPT-6 Luna','GPT-5.6 Luna'];
@@ -16,8 +17,8 @@ function normalize(raw={}) {
     models,
     nav: Object.keys(navChoices).filter(k=>Array.isArray(raw?.nav) && raw.nav.includes(k)),
     hideProfile: raw?.hideProfile !== false,
-    brand: tidy(raw?.brand,24) || 'Auren',
-    hint: tidy(raw?.hint,48) || '和 Auren 一起工作',
+    brand: tidy(raw?.brand,24) || productName,
+    hint: tidy(raw?.hint,48) || '和 '+productName+' 一起工作',
     ring: raw?.ring !== false, stats: raw?.stats !== false,
     latest: raw?.latest === true
   };
@@ -28,30 +29,44 @@ function readSetting(key) {
 function storedJSON(key) {
   try { return JSON.parse(readSetting(key)); } catch { return null; }
 }
+function settingsObject(key) {
+  const value=storedJSON(key);
+  return value && typeof value==='object' && !Array.isArray(value) ? value : null;
+}
+function importPrefs(previous) {
+  const converted=normalize(previous);
+  try { localStorage.setItem(storageKey,JSON.stringify(converted)); } catch {}
+  return converted;
+}
 function readPrefs() {
-  const saved=storedJSON(storageKey);
-  if (saved && typeof saved==='object') return normalize(saved);
-  // Read-only bridge for installations predating the rename.
+  const saved=settingsObject(storageKey);
+  if (saved) return normalize(saved);
+  // Only upgrade the two former defaults. User labels and aliases can contain any name.
+  const auren=settingsObject('auren.desktop.v1');
+  if(auren){
+    if(tidy(auren.brand,24)==='Auren')delete auren.brand;
+    if(tidy(auren.hint)==='和 Auren 一起工作')delete auren.hint;
+    return importPrefs(auren);
+  }
+  // Older installations may have skipped the preceding release.
   const previousKey='herness.desktop.v1';
-  const previous=storedJSON(previousKey);
-  if(previous && typeof previous==='object' && !Array.isArray(previous)){
+  const previous=settingsObject(previousKey);
+  if(previous){
     const oldName=previousKey.split('.')[0];
     const oldTitle=new RegExp('\\b(?:(?:Prism|Codex|DeepSeek)\\s*[·-]?\\s*)?'+oldName+'\\b','gi');
     // Keep custom wording around an old product name.
-    previous.brand=tidy(previous.brand,24).replace(oldTitle,'Auren');
-    previous.hint=tidy(previous.hint).replace(oldTitle,'Auren');
+    previous.brand=tidy(previous.brand,24).replace(oldTitle,productName);
+    previous.hint=tidy(previous.hint).replace(oldTitle,productName);
     if (previous.hint==='和 Prism 一起工作')delete previous.hint;
-    const converted=normalize(previous);
-    try { localStorage.setItem(storageKey,JSON.stringify(converted)); } catch {}
-    return converted;
+    return importPrefs(previous);
   }
-  return normalize({
-    nav:storedJSON('codex-prism.sidebar-visible.v1'),
-    hideProfile:readSetting('codex-prism.hide-sidebar-profile')!=='0',
-    models:storedJSON('codex-prism.model-aliases.v1') ?? {
-      'GPT-6.3 Astra':{alias:'DeepSeek V4.1-Flash',hidden:false}
-    }
-  });
+  // Some installations used the original defaults without saving an intermediate profile.
+  const nav=storedJSON('codex-prism.sidebar-visible.v1');
+  const privacy=readSetting('codex-prism.hide-sidebar-profile');
+  const models=settingsObject('codex-prism.model-aliases.v1');
+  const initial={nav,hideProfile:privacy!=='0',
+    models:models ?? {'GPT-6.3 Astra':{alias:'DeepSeek V4.1-Flash',hidden:false}}};
+  return Array.isArray(nav) || privacy!==null || models ? importPrefs(initial) : normalize(initial);
 }
 const pct = v => v==null ? '—' : (Math.round(v*10)/10)+'%';
 function percentOf(label) {

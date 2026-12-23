@@ -57,6 +57,7 @@ listen(window,'popstate',()=>queue(true,true,true));
 listen(window,'hashchange',()=>queue(false,true,true));
 onRemove(()=>{changes.disconnect();themeWatch.disconnect();cancelAnimationFrame(workFrame);});
 try{
+  window[previousInstance]?.dispose();
   document.adoptedStyleSheets=[...document.adoptedStyleSheets,css];
   document.body.append(anchor);
   refresh();
@@ -67,6 +68,8 @@ try{
   bindPortals();
   topWatch.observe(document.body,{childList:true});
   window[key]=Object.freeze({dispose,show:()=>togglePanel(true)});
+  // A previously pinned launcher checks this key. It must not create a second toolbar.
+  window[previousInstance]=window[key];
   return 'loaded';
 } catch(error){
   dispose();

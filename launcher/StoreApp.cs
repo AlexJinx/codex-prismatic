@@ -3,7 +3,7 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text;
 
-namespace Auren;
+namespace Prismatic;
 
 // Keep the installation read-only. Windows resolves the package's current
 // version from its registered AppUserModelID.

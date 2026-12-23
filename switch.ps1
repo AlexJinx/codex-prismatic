@@ -1,9 +1,9 @@
 param([ValidateSet('Use','Remove','Restore')][string]$Mode='Use')
 $ErrorActionPreference='Stop'
 # Only this installation's launcher and the known legacy logon task are managed.
-$exe=Join-Path $PSScriptRoot 'release\Auren.exe'
+$name='Prismatic'
+$exe=Join-Path $PSScriptRoot "release\$name.exe"
 $programs=[Environment]::GetFolderPath('Programs')
-$name='Auren'
 $link=Join-Path $programs ($name+'.lnk')
 $taskName='CodexPrismDaemon'
 $legacy=Join-Path $HOME '.codex-prism'
@@ -60,10 +60,10 @@ if($Mode -ne 'Use'){
     Resume-PreviousState
   }
   Remove-OwnShortcut
-  Write-Output 'Removed the Auren shortcut. Windows taskbar pins must be managed by the user.'
+  Write-Output "Removed the $name shortcut. Windows taskbar pins must be managed by the user."
   return
 }
-if(!(Test-Path -LiteralPath $exe -PathType Leaf)){throw 'Build Auren first.'}
+if(!(Test-Path -LiteralPath $exe -PathType Leaf)){throw "Build $name first."}
 $verify=Start-Process -FilePath $exe -ArgumentList '--verify' -WindowStyle Hidden -Wait -PassThru
 if($verify.ExitCode){throw 'Launcher self-check failed.'}
 $task=Get-OldTask
@@ -72,7 +72,7 @@ if((Test-Path -LiteralPath $link) -and $ws.CreateShortcut($link).TargetPath -ne 
   throw 'This shortcut already exists and points elsewhere.'
 }
 $existed=Test-Path -LiteralPath $state
-if(!$existed){
+if(!$existed -and ($task -or $proc)){
   @{enabled=[bool]($task -and $task.Settings.Enabled);running=[bool]$proc} |
     ConvertTo-Json | Set-Content -LiteralPath $state -Encoding Ascii
 }
@@ -94,10 +94,18 @@ try{
   $short.TargetPath=$exe
   $short.Arguments=''
   $short.WorkingDirectory=Split-Path $exe
-  $short.Description='Auren'
+  $short.Description=$name
   $short.IconLocation=$exe+',0'
   $short.Save()
   if($ws.CreateShortcut($link).TargetPath -ne $exe){throw 'Cannot verify shortcut.'}
+  # Only retire the previous default shortcut from this same installation.
+  $formerLink=Join-Path $programs 'Auren.lnk'
+  if(Test-Path -LiteralPath $formerLink -PathType Leaf){
+    $former=$ws.CreateShortcut($formerLink)
+    if($former.TargetPath -eq (Join-Path $PSScriptRoot 'release\Auren.exe') -and !$former.Arguments){
+      Remove-Item -LiteralPath $formerLink
+    }
+  }
   Write-Output "Installed: $link"
 } catch {
   if(!$existed){Resume-PreviousState}

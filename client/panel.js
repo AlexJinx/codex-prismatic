@@ -1,38 +1,29 @@
 function icon(){
-  const ns='http://www.w3.org/2000/svg';
-  const svg=document.createElementNS(ns,'svg');
-  for (const [attr,v] of Object.entries({width:19,height:19,viewBox:'0 0 24 24','aria-hidden':true}))svg.setAttribute(attr,v);
-  const gradient=document.createElementNS(ns,'linearGradient');
-  gradient.id='auren-ink-'+icon.serial++;
-  gradient.setAttribute('x2','1');gradient.setAttribute('y2','0.6');
-  for(const [offset,color] of [['0','#158EDB'],['.52','#375DDE'],['1','#8A50DB']]){
-    const stop=document.createElementNS(ns,'stop');
-    stop.setAttribute('offset',offset);stop.setAttribute('stop-color',color);gradient.append(stop);
-  }
-  const shape=document.createElementNS(ns,'path');
-  shape.setAttribute('fill','url(#'+gradient.id+')');
-  shape.setAttribute('d','M1 21 10 3H14L23 21H18L12 8L6 21Z M9 18L11 14H16L18 18Z');
-  svg.append(gradient,shape);
-  return svg;
+  const image=element('img','prismatic-icon');
+  image.width=image.height=19;
+  image.alt='';
+  image.draggable=false;
+  image.src=ICE_ICON;
+  return image;
 }
-icon.serial=0;
 const dock = element('div'); dock.id='tools';
 const meterButton=button('',()=>showQuota());
 meterButton.id='quota';meterButton.hidden=true;
 const ring=element('span');ring.id='ring';meterButton.append(ring);
 const launcher=button('',()=>togglePanel());
 launcher.id='launch'; launcher.append(icon());
-launcher.title='Auren 定制 · Alt + Shift + P';
-launcher.setAttribute('aria-label','Auren 定制');
+const panelTitle=productName+' 定制';
+launcher.title=panelTitle+' · Alt + Shift + P';
+launcher.setAttribute('aria-label',panelTitle);
 launcher.setAttribute('aria-keyshortcuts','Alt+Shift+P');
 launcher.setAttribute('aria-expanded','false');
 dock.append(meterButton,launcher);
 const sheet=element('section'); sheet.id='sheet';sheet.hidden=true;
-sheet.setAttribute('role','dialog');sheet.setAttribute('aria-label','Auren 定制');
+sheet.setAttribute('role','dialog');sheet.setAttribute('aria-label',panelTitle);
 const head=element('header');
 const logo=icon();
 const close=button('×',()=>togglePanel(false));close.id='close';close.setAttribute('aria-label','关闭');
-head.append(logo,element('strong','','Auren'),element('small','grow','定制'),close);
+head.append(logo,element('strong','',productName),element('small','grow','定制'),close);
 const tabs=element('nav'), body=element('main'), foot=element('footer');
 const feedback=element('span');feedback.id='feedback';feedback.setAttribute('role','status');
 const undo=button('还原本页',resetTab);undo.id='undo';
@@ -90,7 +81,7 @@ function displayRows() {
   scope.value=draft.latest?'last':'all';
   scope.onchange=()=>{draft.latest=scope.value==='last';saveSwitches();};
   const row=element('label','row');row.append(element('span','','缓存统计范围'),scope);
-  const exit=button('本窗口停用 Auren',dispose);exit.id='exit';
+  const exit=button('本窗口停用 '+productName,dispose);exit.id='exit';
   body.append(row,element('p','','只显示客户端已提供的数据。未收到有效用量时显示 —，不额外请求。'),exit);
 }
 function paintPanel() {

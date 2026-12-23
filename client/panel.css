@@ -9,8 +9,22 @@ button:hover{background:var(--soft)}
 #tools{display:flex;align-items:center;position:fixed;z-index:2147483300;-webkit-app-region:no-drag;gap:1px}
 #tools button{width:32px;height:30px;display:grid;place-items:center;padding:0}
 #tools button:hover{background:#8796b326}
-svg{display:block}
-#ring{display:grid;place-items:center;width:18px;height:18px;border-radius:50%;background:conic-gradient(from -35deg,#40bce8,#8967ec calc(var(--left) * .64),#ef77b7 var(--left),#90a4d544 var(--left));mask:radial-gradient(circle,transparent 6.5px,#000 7px)}
+.prismatic-icon{display:block;flex:none;pointer-events:none}
+#ring{
+  --used:calc(100% - var(--left,100%));
+  --aa:.5px;
+  display:block;width:18px;height:18px;
+  background:conic-gradient(from 0deg,#40bce8,#8967ec calc(var(--used) * .64),#ef77b7 var(--used),#9191914d var(--used));
+  /* One mask for both edges. Keep each transition about one physical pixel wide. */
+  mask:radial-gradient(circle closest-side,
+    transparent calc(75% - var(--aa)),
+    #000 calc(75% + var(--aa)) calc(100% - var(--aa)),
+    transparent calc(100% + var(--aa)));
+}
+@media(min-resolution:1.25dppx){#ring{--aa:.4px}}
+@media(min-resolution:1.5dppx){#ring{--aa:.33px}}
+@media(min-resolution:2dppx){#ring{--aa:.25px}}
+@media(min-resolution:3dppx){#ring{--aa:.167px}}
 #sheet{position:fixed;z-index:2147483400;right:12px;top:var(--dock-y,42px);max-height:calc(100dvh - var(--dock-y,42px) - 12px);width:min(404px,calc(100vw - 24px));display:flex;flex-direction:column;overflow:hidden;background:var(--paper);border:1px solid var(--edge);border-radius:18px;box-shadow:0 14px 46px #0e1b3826,0 3px 7px #0e1b380d;-webkit-app-region:no-drag}
 header,footer,.row,.title,nav,.model,.pair{display:flex;align-items:center;gap:8px}
 header{padding:16px 16px 12px}

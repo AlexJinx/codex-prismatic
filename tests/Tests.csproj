@@ -8,7 +8,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../launcher/Client.cs;../launcher/StoreApp.cs" />
-    <EmbeddedResource Include="../client/*.js;../client/*.css">
+    <EmbeddedResource Include="../client/*.js;../client/*.css;../client/ice.png">
       <LogicalName>client/%(Filename)%(Extension)</LogicalName>
     </EmbeddedResource>
   </ItemGroup>
