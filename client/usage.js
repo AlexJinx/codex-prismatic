@@ -1,11 +1,12 @@
 // Title tools and a single compact readout. Read the host's public labels and
 // numeric token notifications only. Nothing is sent back to the application.
-const weekSelector='button[aria-haspopup="menu"]:is([aria-label="用量"],[aria-label="Usage"])[aria-description]';
+const weekSelector='button[aria-haspopup="menu"]:is([aria-label="用量"],[aria-label="Usage"])';
 const boxSelector='[data-composer-surface-variant]';
 const gaugeSelector='[aria-label^="上下文用量"],[aria-label^="Context usage" i],[data-context-usage]';
 const selectedSelector='[data-app-action-sidebar-thread-selected=true][data-app-action-sidebar-thread-id]';
 let weekly=null, editor=null, gauge=null, model=null, sample=null, owner=null;
 let pendingLayout=0;
+let reportedWeek=null, weekExpiry=0;
 function placeDock() {
   const controls=navigator.windowControlsOverlay;
   const rect=controls?.visible && controls.getTitlebarAreaRect();
@@ -22,15 +23,27 @@ function showQuota() {
   // Mirror the native menu trigger, not its contents.
   weekly.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,button:0,pointerType:'mouse'}));
 }
+// Keep at most one reading in this window, independent of the chat and stats bar.
+function setWeek(snapshot){
+  if(snapshot?.left===reportedWeek?.left && snapshot?.expires===reportedWeek?.expires)return;
+  clearTimeout(weekExpiry);
+  reportedWeek=snapshot;
+  if(snapshot)weekExpiry=setTimeout(()=>setWeek(null),Math.max(0,snapshot.expires-Date.now()));
+  updateWeek();
+}
 function updateWeek(){
-  const amount=percentOf(weekly?.getAttribute('aria-description'));
-  const enabled=prefs.ring && amount!==null && !dock.hidden;
+  const native=weekly?.isConnected ? weeklyLabel(weekly.getAttribute('aria-description')) : null;
+  const amount=native ?? (reportedWeek?.expires>Date.now() ? reportedWeek.left : null);
+  const enabled=prefs.ring && !dock.hidden;
   meterButton.hidden=!enabled;
-  if(weekly)mark(weekly,'data-hn-week',enabled?'1':null);
+  if(weekly)mark(weekly,'data-hn-week',enabled && native!==null?'1':null);
   if(!enabled)return;
+  mark(meterButton,'aria-disabled',weekly?.isConnected?null:'true');
+  mark(ring,'data-pending',amount===null?'1':null);
   meterButton.title=pct(amount);
-  meterButton.setAttribute('aria-label','用量 '+pct(amount));
-  ring.style.setProperty('--left',amount+'%');
+  meterButton.setAttribute('aria-label',amount===null?'等待周额度数据':'周额度剩余 '+pct(amount));
+  if(amount===null)ring.style.removeProperty('--left');
+  else ring.style.setProperty('--left',amount+'%');
 }
 const weekWatch=new MutationObserver(updateWeek);
 function bindWeek(){
@@ -128,10 +141,19 @@ function activeThread(id,turn,host) {
   return !!page?.querySelector('[data-content-search-turn-key="'+CSS.escape(turn)+'"]');
 }
 function usageEvent(event) {
-  if(!prefs.stats || !editor?.isConnected || !badge.isConnected || document.hidden ||
-     event.source!==window || event.origin!==location.origin) return;
+  if(event.source!==window || event.origin!==location.origin)return;
   const data=event.data;
-  if(data?.type!=='mcp-notification' || !['turn/started','thread/tokenUsage/updated'].includes(data.method))return;
+  if(data?.type!=='mcp-notification')return;
+  if(data.method==='account/updated' || data.method==='account/rateLimits/updated'){
+    if(data.hostId!=null && data.hostId!=='local')return;
+    if(data.method==='account/updated')return setWeek(null);
+    const limits=data.params?.rateLimitsByLimitId?.codex ?? data.params?.rateLimits;
+    const week=weeklySnapshot(limits,Date.now());
+    if(week)setWeek(week);
+    return;
+  }
+  if(!prefs.stats || !editor?.isConnected || !badge.isConnected || document.hidden ||
+     !['turn/started','thread/tokenUsage/updated'].includes(data.method))return;
   const msg=data.params;
   const id=msg?.threadId,turn=msg?.turnId??msg?.turn?.id;
   if(![id,turn].every(x=>typeof x==='string' && /^[a-zA-Z0-9_-]{1,120}$/.test(x)))return;
@@ -147,6 +169,7 @@ listen(window,'message',usageEvent);
 listen(window,'resize',()=>{placeDock();layout();},{passive:true});
 listen(navigator.windowControlsOverlay,'geometrychange',placeDock);
 onRemove(()=>{
+  clearTimeout(weekExpiry);
   sizes.disconnect();weekWatch.disconnect();gaugeWatch.disconnect();
   cancelAnimationFrame(pendingLayout);badge.remove();
 });

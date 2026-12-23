@@ -74,6 +74,27 @@ function percentOf(label) {
   if (!v || Number(v[1].replace(',','.'))>100) return null;
   return Number(v[1].replace(',','.'));
 }
+// The seven-day window can be primary or secondary. Other buckets (e.g. review)
+// and shorter windows must never stand in for the account's weekly quota.
+function weeklySnapshot(limits, now) {
+  if(!limits || (limits.limitId!=null && limits.limitId!=='codex'))return null;
+  const minutes=7*24*60;
+  for(const w of [limits.primary,limits.secondary]){
+    if(w?.windowDurationMins!==minutes || !Number.isFinite(w.usedPercent) ||
+       w.usedPercent<0 || w.usedPercent>100)continue;
+    if(w.resetsAt!=null && !Number.isSafeInteger(w.resetsAt))continue;
+    const expires=w.resetsAt==null ? now+15*60_000 : w.resetsAt*1000;
+    if(expires>now && expires<=now+minutes*60_000+60_000)return {left:100-w.usedPercent,expires};
+  }
+  return null;
+}
+function weeklyLabel(label){
+  const weekly=label?.match(/(?:每周|本周|周(?:用量|额度|限额)|weekly|7\s*(?:天|days?))[^;\n；]*/i)?.[0];
+  const section=weekly?.split(/\d+\s*(?:小时|hours?|h\b)/i,1)[0];
+  const amount=percentOf(section);
+  if(amount===null)return null;
+  return /已用|已使用|已消耗|\bused\b/i.test(section)?100-amount:amount;
+}
 const count = n => Number.isSafeInteger(n) && n>=0;
 function cacheRatio(c) {
   if (!count(c?.inputTokens) || !c.inputTokens || !count(c.cachedInputTokens) ||

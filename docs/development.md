@@ -50,7 +50,11 @@ data.js → start.js → labels.js → usage.js → panel.js → mount.js
 | `brand`、`hint` | 左上角标题和空输入框的占位文字。 |
 | `ring`、`stats`、`latest` | 周额度圈、输入框统计条，以及是否优先显示最近请求的缓存比例。 |
 
-周额度读自原生用量按钮的 `aria-description`，上下文读自输入框附近的原生标签。缓存和 TPS 依赖当前窗口的 `turn/started` 和 `thread/tokenUsage/updated` 通知。处理前会核对来源和当前会话。首个样本建立基线，同一轮内两个有效计数至少相隔 250 毫秒且输出增长时才更新速度。切换会话后应清掉上一会话的样本。
+**周额度**优先读原生用量按钮的 `aria-description`。按钮缺失或无周数据时，改用同一窗口收到的 [Codex 用量通知](https://developers.openai.com/codex/app-server/)。`account/rateLimits/updated` 中的七天窗口可能在 `primary` 或 `secondary`。只取 `windowDurationMins = 10080` 的 Codex 额度，用 `100 - usedPercent` 算剩余百分比。五小时和其他用途的限额不能混用。
+
+通知读数只留在当前窗口内存，收到 `account/updated`、到达 `resetsAt` 或停用脚本时清除。缺少重置时间时最多保留 15 分钟。两个来源都没有可用数据时显示虚线圈。脚本不轮询额度接口。
+
+**输入框统计**中的上下文读自输入框附近的原生标签。缓存和 TPS 依赖当前窗口的 `turn/started` 和 `thread/tokenUsage/updated` 通知。处理前会核对来源和当前会话。首个样本建立基线，同一轮内两个有效计数至少相隔 250 毫秒且输出增长时才更新速度。切换会话后应清掉上一会话的样本。
 
 ## 验证改动
 

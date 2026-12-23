@@ -47,6 +47,59 @@ for(const remaining of [100,99.5,75,50,25,0]){
   ok(stops.at(-2)===100-remaining && stops.at(-1)===100-remaining &&
     !ui('#quota').hidden && ui('#quota').title===remaining+'%','weekly ring shows usage with '+remaining+'% remaining');
 }
+const notify=(method,params,hostId='local',origin=location.origin)=>window.dispatchEvent(
+  new MessageEvent('message',{origin,source:window,data:{type:'mcp-notification',method,params,hostId}}));
+const limits=(snapshot,...args)=>notify('account/rateLimits/updated',{rateLimits:snapshot},...args);
+const week=(usedPercent,resetsAt=Math.floor(Date.now()/1000)+3600)=>({windowDurationMins:10080,usedPercent,resetsAt});
+const nativeQuota=$('button[aria-label="用量"]');
+const footer=nativeQuota.parentElement;
+const ringShows=number=>!ui('#quota').hidden && !ui('#ring').hasAttribute('data-pending') &&
+  ui('#quota').title===number+'%' && ui('#ring').style.getPropertyValue('--left')===number+'%';
+const pending=()=>!ui('#quota').hidden && ui('#ring').hasAttribute('data-pending') &&
+  ui('#quota').title==='—' && !ui('#ring').style.getPropertyValue('--left');
+limits({limitId:'codex',primary:week(52)});
+nativeQuota.remove();await wait();
+ok(ringShows(48),'weekly quota survives removal of the native button from a visible sidebar');
+ok(ui('#quota').getAttribute('aria-disabled')==='true' && ui('#ring').offsetWidth===18,'no menu action advertised without native target');
+const shortWindow={...week(6),windowDurationMins:300};
+limits({primary:shortWindow,secondary:week(57)});
+ok(ringShows(43),'accept the seven-day window in secondary and ignore five-hour usage');
+limits({limitId:'review',primary:week(10)});
+limits({primary:week(12)},'other');
+limits({primary:week(20)},'local','https://example.invalid');
+limits({primary:week(1,1)});
+limits({primary:shortWindow});
+for(const used of [null,'60',false,100.01,-1,NaN,Infinity])limits({primary:week(used)});
+ok(ringShows(43),'reject other buckets, nonlocal or foreign messages, stale and invalid percentages');
+notify('account/rateLimits/updated',{rateLimitsByLimitId:{codex:{primary:week(100)}},rateLimits:{primary:week(0)}});
+ok(ringShows(0),'prefer explicit codex bucket and support zero remaining');
+limits({primary:week(0,null)});
+ok(ringShows(100),'support full remaining quota without a reset timestamp');
+notify('account/updated',{});
+ok(pending(),'account change clears quota without implying full remaining quota');
+limits({primary:shortWindow});
+ok(pending(),'five-hour usage alone is never weekly');
+const resetSecond=Math.ceil(Date.now()/1000)+1;
+limits({primary:week(12,resetSecond)});
+ok(ringShows(88),'current quota accepted until reset time');
+await new Promise(resolve=>setTimeout(resolve,resetSecond*1000-Date.now()+100));
+ok(pending() && ringStyle.backgroundImage.includes('repeating-conic-gradient'),
+  'expired quota becomes a dashed ring without another message');
+nativeQuota.removeAttribute('aria-description');
+footer.append(nativeQuota);await wait();
+nativeQuota.setAttribute('aria-description','5 小时剩余 94%，每周用量：剩余 41%');await wait();
+ok(ringShows(41),'native usage description arriving late selects the weekly percentage');
+let opened=0;nativeQuota.addEventListener('pointerdown',()=>opened++,{once:true});
+ui('#quota').click();
+ok(opened===1 && !ui('#quota').hasAttribute('aria-disabled'),'restore click action once native menu returns');
+nativeQuota.setAttribute('aria-description','Weekly usage: 57% used');await wait();
+ok(ringShows(43),'native label can report used rather than remaining');
+limits({primary:week(17)});
+ok(ringShows(43),'native weekly percentage takes priority over a buffered notification');
+notify('account/updated',{});
+nativeQuota.setAttribute('aria-description','5 小时剩余 80%');await wait();
+ok(pending() && !nativeQuota.hasAttribute('data-hn-week'),'leave unrelated native usage controls visible');
+nativeQuota.setAttribute('aria-description','每周用量：剩余 0%');await wait();
 const send=(id,out,origin=location.origin)=>window.dispatchEvent(new MessageEvent('message',{origin,source:window,data:{type:'mcp-notification',method:'thread/tokenUsage/updated',
   params:{threadId:id,turnId:'abc',tokenUsage:{total:{inputTokens:1000,cachedInputTokens:966,outputTokens:out},
     last:{inputTokens:200,cachedInputTokens:120,outputTokens:out}}}}}));
@@ -83,7 +136,7 @@ ok(shown($('[data-sidebar-destination^="builtin:orbit"]')),'toggle dot');
 ok(localStorage.getItem(legacy)===old,'legacy config untouched');
 ui('#close').click();
 const side=$('aside');side.remove();await wait();
-ok(ui('#quota').hidden,'removed sidebar does not leave stale quota');
+ok(pending(),'removed sidebar never leaves a stale percentage');
 $('#root').prepend(side.cloneNode(true));await wait();
 ok(!ui('#quota').hidden && shown($('[data-sidebar-destination^="builtin:orbit"]')),'restored sidebar');
 const next=box.cloneNode(true);
@@ -110,6 +163,18 @@ ok(ui('#quota').hidden && getComputedStyle($('button[aria-label="用量"]')).vis
 ok(text('aside button').includes('Prismatic'),'checkbox preserves pending title without applying it');
 form[2].click();form[3].click();
 ok(!$('#prismatic-metrics'),'stats optional');
+const weekNode=$('button[aria-label="用量"]');
+const description=weekNode.getAttribute('aria-description');
+weekNode.removeAttribute('aria-description');await wait();
+limits({limitId:'codex',primary:week(61)});
+ok(ringShows(39),'weekly notices independent of composer stats setting');
+form[2].click();
+limits({primary:week(62)});
+ok(ui('#quota').hidden,'weekly event respects ring toggle');
+form[2].click();
+ok(ringShows(38),'reenabling uses the most recent valid weekly report');
+notify('account/updated',{});
+weekNode.setAttribute('aria-description',description);await wait();
 form[3].click();ui('#commit').click();
 ok(text('aside button').includes('Local title'),'branding saved');
 shortcut();await wait();
